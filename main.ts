@@ -1078,7 +1078,16 @@ function makeSearch(cube, nodeBudget, initialBestLen = 23) {
     if (edgeAll === 0xFFFF) return;
     const last = d1 === 0 ? 6 : (path[d1 - 1] / 3) | 0;
     const d2min = dist2(edgeAll, cornerHalf, perm, parity, uCorner, uEdge);
-    for (let d2 = d2min; d2 <= maxD2 && d1 + d2 < bestLen; d2++) {
+    // Revision 6, fix #1: the loop must not start above 6 when a 6-move
+    // sandwich could still beat bestLen. phase2() is only called from
+    // this loop, and its sandwich check runs first inside phase2(); if
+    // d2min > 6 the loop never runs, so a 6-move sandwich (1 bridge move
+    // + a depth-5 tail) that would give d1 + 6 < bestLen is never looked
+    // up. Starting at 6 in that case costs a few wasted nodes (phase2
+    // with togo < d2min prunes immediately after the sandwich check) and
+    // unblocks the sandwich.
+    const d2start = (d1 + 6 < bestLen && d2min > 6) ? 6 : d2min;
+    for (let d2 = d2start; d2 <= maxD2 && d1 + d2 < bestLen; d2++) {
       // phase2 hands back the true length of the solution it found, which
       // can be shorter than d1 + d2 when the cube solves early.
       const actual = phase2(d1, d2, edgeAll, cornerHalf, perm, parity, uCorner, uEdge, prefQuadB[d1], last);
